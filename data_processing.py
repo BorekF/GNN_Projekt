@@ -156,6 +156,7 @@ def process_all_data(num_molecules=10000):
     train_split = int(train_ratio * data_len)
     val_split = int((train_ratio + val_ratio) * data_len)
 
+    random.seed(37)  # seed for reproducibility
     indices = list(range(data_len))
     random.shuffle(indices)
 
