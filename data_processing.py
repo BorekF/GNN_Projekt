@@ -17,6 +17,11 @@ allowed_elements_indexed     = {token: idx for idx, token in enumerate(allowed_e
 allowed_hybridization_indexed = {token: idx for idx, token in enumerate(allowed_hybridization)}
 allowed_chirality_indexed    = {token: idx for idx, token in enumerate(allowed_chirality)}
 
+# Molecules with LogP outside this range are extreme outliers (out of ~245k valid rows,
+# only 5 fall outside these bounds) that destabilize training with huge one-off errors.
+LOGP_MIN = -30.0
+LOGP_MAX = 40.0
+
 def extract_atoms_and_bonds(smiles: str):
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
@@ -66,6 +71,9 @@ def process_molecule(row):
     try:
         logp_flt = float(logp)
     except:
+        return None
+
+    if logp_flt < LOGP_MIN or logp_flt > LOGP_MAX:
         return None
 
     encoded_elements  = np.stack([one_hot_encode_np(allowed_elements_indexed, a) for a in atoms])
@@ -122,10 +130,14 @@ def process_all_data(num_molecules=10000):
             if len(tokens[2]) == 0: continue
             table.append(tokens)
             
+    all_rows = table[1:]  # Skip header
+    random.seed(37)  # seed for reproducibility
+    random.shuffle(all_rows)
+
     if num_molecules is None:
-        rows = table[1:]
+        rows = all_rows
     else:
-        rows = table[1:num_molecules+1] # Skip header
+        rows = all_rows[:num_molecules]
     print(f"Processing {len(rows)} molecules...")
 
     with Pool(cpu_count()) as pool:
@@ -176,8 +188,15 @@ def process_all_data(num_molecules=10000):
     Y_val = [Y_labels[i] for i in indices[train_split:val_split]]
     Y_test = [Y_labels[i] for i in indices[val_split:]]
 
+    # Standardize the target using train-set statistics only (avoids leaking val/test info).
+    y_mean = float(np.mean(Y_train))
+    y_std  = float(np.std(Y_train))
+    Y_train = [[(y[0] - y_mean) / y_std] for y in Y_train]
+    Y_val   = [[(y[0] - y_mean) / y_std] for y in Y_val]
+    Y_test  = [[(y[0] - y_mean) / y_std] for y in Y_test]
+
     train_dataset = convert_to_pyg(V_train, E_i_train, E_f_train, Y_train)
     val_dataset   = convert_to_pyg(V_val,   E_i_val,   E_f_val,   Y_val)
     test_dataset  = convert_to_pyg(V_test,  E_i_test,  E_f_test,  Y_test)
-    
-    return train_dataset, val_dataset, test_dataset
+
+    return train_dataset, val_dataset, test_dataset, y_mean, y_std
