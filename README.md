@@ -1,23 +1,20 @@
-# Graph Neural Networks (MPNN) - Predykcja LogP
+# Graph Neural Networks (MPNN) - LogP Prediction
 
-Ten projekt bada zastosowanie różnych architektur i strategii poolingu w Graph Neural Networks (GNN) do przewidywania współczynnika LogP molekuł. Kod został zmodularyzowany, a wyniki eksperymentów opisano w czytelnym notatniku.
+This project explores different GNN architectures and pooling strategies for predicting the LogP coefficient of molecules. The code is modularized, and the experiment results are documented in a readable notebook.
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/BorekF/GNN_Projekt/blob/main/01_Eksperymenty.ipynb)
 
-> **Ważne:** Zmień `BorekF` w powyższym linku na swoją faktyczną nazwę użytkownika na GitHubie po utworzeniu repozytorium!
-> Pamiętaj też, żeby podmienić go w pierwszej komórce notatnika `01_Eksperymenty.ipynb`.
-
-## Struktura projektu
-- `01_Eksperymenty.ipynb` - główny notatnik z przeprowadzonymi eksperymentami, wykresami i wnioskami.
-- `models/` - folder zawierający architekturę GNN (MPNN, pooling).
-- `data_processing.py` - skrypt odpowiedzialny za pobranie danych i zamianę formatu SMILES na grafy PyTorch Geometric.
-- `trainer.py` - uniwersalna pętla ucząca dla modeli.
+## Project Structure
+- `01_Eksperymenty.ipynb` - the main notebook with the experiments, plots, and findings.
+- `models/` - folder containing the GNN architecture (MPNN, pooling).
+- `data_processing.py` - script responsible for fetching the data and converting SMILES strings into PyTorch Geometric graphs.
+- `trainer.py` - a general-purpose training loop for the models.
 
 ## Google Colab
-Notatnik jest przygotowany do uruchomienia bezpośrednio w środowisku Google Colab. Pierwsza komórka z kodem automatycznie klonuje to repozytorium (by mieć dostęp do modułów `.py`) i instaluje wszystkie potrzebne pakiety z pliku `requirements.txt`.
+The notebook is set up to run directly in Google Colab. The first code cell automatically clones this repository (to get access to the `.py` modules) and installs all required packages from `requirements.txt`.
 
-## Instalacja lokalna
-Aby uruchomić projekt na własnym komputerze:
+## Local Installation
+To run the project on your own machine:
 ```bash
 git clone https://github.com/BorekF/GNN_Projekt.git
 cd GNN_Projekt
@@ -25,5 +22,5 @@ pip install -r requirements.txt
 jupyter notebook 01_Eksperymenty.ipynb
 ```
 
-## Główne Wnioski
-Podczas badań zauważono m.in., że do predykcji właściwości ekstensywnych (takich jak LogP), **Sum Pooling (Add)** sprawdza się znacznie lepiej niż Mean Pooling, ponieważ zachowuje informację o rozmiarze cząsteczki. Pełne porównanie (MSE, MAE) znajduje się na dole notatnika.
+## Main Findings
+Model trained on the full dataset (~266k molecules) and evaluated on a separate, held-out test set: sum-based pooling clearly outperforms mean pooling — MAE drops from 0.74 to 0.56, about a 24% improvement. This makes sense because LogP is itself computed as a sum of per-atom contributions. Adding more layers (5 instead of 3) didn't help further. Full comparison and training curves are in the notebook.
