@@ -33,6 +33,7 @@ class MPNN(nn.Module):
         self.bn1 = nn.BatchNorm1d(hidden_dim)
         self.bn2 = nn.BatchNorm1d(hidden_dim)
         self.bn3 = nn.BatchNorm1d(hidden_dim)
+        self.bn_pool = nn.BatchNorm1d(hidden_dim)
 
         self.dropout = nn.Dropout(p=dropout)
 
@@ -51,6 +52,7 @@ class MPNN(nn.Module):
         x = self.bn3(self.conv3(x, edge_index, edge_attr))
 
         x = global_mean_pool(x, batch)
+        x = self.bn_pool(x)
         x = self.dropout(x)
         x = self.hidden(x)
         x = self.output(x)
@@ -66,6 +68,8 @@ class MPNNAdd(nn.Module):
         self.bn1 = nn.BatchNorm1d(hidden_dim)
         self.bn2 = nn.BatchNorm1d(hidden_dim)
         self.bn3 = nn.BatchNorm1d(hidden_dim)
+        # Sum pooling grows with molecule size, so we normalize it here to keep it stable.
+        self.bn_pool = nn.BatchNorm1d(hidden_dim)
 
         self.dropout = nn.Dropout(p=dropout)
 
@@ -84,6 +88,7 @@ class MPNNAdd(nn.Module):
         x = self.bn3(self.conv3(x, edge_index, edge_attr))
 
         x = global_add_pool(x, batch)
+        x = self.bn_pool(x)
         x = self.dropout(x)
         x = self.hidden(x)
         x = self.output(x)
@@ -104,6 +109,7 @@ class MPNNAdd5Layers(nn.Module):
         self.bn3 = nn.BatchNorm1d(hidden_dim)
         self.bn4 = nn.BatchNorm1d(hidden_dim)
         self.bn5 = nn.BatchNorm1d(hidden_dim)
+        self.bn_pool = nn.BatchNorm1d(hidden_dim)
 
         self.dropout = nn.Dropout(p=dropout)
 
@@ -124,6 +130,7 @@ class MPNNAdd5Layers(nn.Module):
         x = self.bn5(self.conv5(x, edge_index, edge_attr))
 
         x = global_add_pool(x, batch)
+        x = self.bn_pool(x)
         x = self.dropout(x)
         x = self.hidden(x)
         x = self.output(x)
@@ -139,6 +146,8 @@ class MPNNMultiPool(nn.Module):
         self.bn1 = nn.BatchNorm1d(hidden_dim)
         self.bn2 = nn.BatchNorm1d(hidden_dim)
         self.bn3 = nn.BatchNorm1d(hidden_dim)
+        # The sum-pooling part of this vector grows with molecule size, so we normalize the whole thing.
+        self.bn_pool = nn.BatchNorm1d(hidden_dim * 3)
 
         self.dropout = nn.Dropout(p=dropout)
 
@@ -161,9 +170,10 @@ class MPNNMultiPool(nn.Module):
         x_mean = global_mean_pool(x, batch)
         x_max  = global_max_pool(x, batch)
         x_add  = global_add_pool(x, batch)
-        
+
         # Concatenate all three poolings into one long vector
         x = torch.cat([x_mean, x_max, x_add], dim=1)
+        x = self.bn_pool(x)
 
         x = self.dropout(x)
         x = self.hidden(x)
