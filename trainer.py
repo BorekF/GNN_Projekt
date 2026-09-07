@@ -1,3 +1,4 @@
+import copy
 import torch
 import torch.nn as nn
 
@@ -5,12 +6,17 @@ def train_model(model, train_loader, val_loader, epochs=100, lr=1e-3):
     device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
     model = model.to(device)
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
+
+    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs)
     loss_fn = nn.MSELoss()
 
     train_losses = []
     val_losses = []
     train_accuracies = []
     val_accuracies = []
+
+    best_val_loss = float('inf')
+    best_state = None
 
     print(f"Training on: {device}")
 
@@ -54,7 +60,19 @@ def train_model(model, train_loader, val_loader, epochs=100, lr=1e-3):
         val_losses.append(avg_val_loss)
         val_accuracies.append(avg_val_mae)
 
+        if avg_val_loss < best_val_loss:
+            best_val_loss = avg_val_loss
+            best_state = copy.deepcopy(model.state_dict())
+
         print(f"Epoch {epoch+1:2d}/{epochs}, Train Loss: {avg_train_loss:.4f}, Train MAE: {avg_train_mae:.4f}, "
-              f"Val Loss: {avg_val_loss:.4f}, Val MAE: {avg_val_mae:.4f}")
+              f"Val Loss: {avg_val_loss:.4f}, Val MAE: {avg_val_mae:.4f}, LR: {scheduler.get_last_lr()[0]:.6f}")
+
+        scheduler.step()
+
+    # Restore the best-validation-loss weights instead of just keeping whatever the last
+    # epoch happened to land on (training can end on a bad spike).
+    if best_state is not None:
+        model.load_state_dict(best_state)
+        print(f"Restored best model weights (Val Loss: {best_val_loss:.4f})")
 
     return train_losses, val_losses, train_accuracies, val_accuracies
